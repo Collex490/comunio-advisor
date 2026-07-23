@@ -32,7 +32,7 @@ services:
       interval: 15s
       timeout: 5s
       retries: 8
-      start_period: 20s
+      start_period: 30s
     restart: unless-stopped
     stop_grace_period: 20s
     mem_limit: 768m
@@ -71,10 +71,10 @@ services:
 
   cloudflared:
     image: cloudflare/cloudflared:2026.2.0
-    profiles:
-      - tunnel
     env_file:
       - ../../secrets/.env.production
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
     command: tunnel --no-autoupdate run
     depends_on:
       web:
