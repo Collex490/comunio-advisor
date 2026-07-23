@@ -132,8 +132,48 @@ describe("Invite-System und Adminbereich", () => {
     const normal = users.body.users.find((user: { role: string }) => user.role === "user");
     await admin.post(`/api/v1/admin/users/${normal.id}/deactivate`).expect(200);
     await admin.post(`/api/v1/admin/users/${normal.id}/activate`).expect(200);
-    const self = users.body.users.find((user: { role: string }) => user.role === "admin");
+    const self = users.body.users.find((user: { role: string }) => user.role === "superadmin");
     await admin.post(`/api/v1/admin/users/${self.id}/deactivate`).expect(400);
+  });
+
+  it("erlaubt Rollenänderungen nur für Superadmins", async () => {
+    const admin = await adminAgent();
+    const users = await admin.get("/api/v1/admin/users").expect(200);
+    const normal = users.body.users.find((user: { role: string }) => user.role === "user");
+    await admin.post(`/api/v1/admin/users/${normal.id}/role`).send({ role: "admin" }).expect(200);
+    const promoted = await userAgent();
+    const self = users.body.users.find((user: { role: string }) => user.role === "superadmin");
+    await promoted.post(`/api/v1/admin/users/${self.id}/role`).send({ role: "admin" }).expect(403);
+    await admin.post(`/api/v1/admin/users/${self.id}/role`).send({ role: "admin" }).expect(400);
+  });
+
+  it("setzt temporäres Passwort, fordert Passwortwechsel und invalidiert alte Sessions", async () => {
+    const admin = await adminAgent();
+    const user = await userAgent();
+    await user.get("/api/v1/me").expect(200);
+    const users = await admin.get("/api/v1/admin/users").expect(200);
+    const normal = users.body.users.find((item: { role: string }) => item.role === "user");
+    await admin.post(`/api/v1/admin/users/${normal.id}/reset-password`).send({ password: "Temporaer2026!" }).expect(200);
+    await user.get("/api/v1/me").expect(401);
+    const login = await request(context.app).post("/api/v1/auth/login").send({ email: normal.email, password: "Temporaer2026!" }).expect(200);
+    expect(login.body.user.mustChangePassword).toBe(true);
+    const cookie = (login.headers["set-cookie"] as unknown as string[])[0]!.split(";")[0]!;
+    const changed = await request(context.app).post("/api/v1/auth/change-password").set("Cookie", cookie).send({
+      newPassword: "NeuesSicheresPasswort2026",
+      confirmPassword: "NeuesSicheresPasswort2026"
+    }).expect(200);
+    expect(changed.body.user.mustChangePassword).toBe(false);
+  });
+
+  it("gesperrte Benutzer können sich nicht anmelden und bestehende Sessions nicht weiterverwenden", async () => {
+    const admin = await adminAgent();
+    const user = await userAgent();
+    await user.get("/api/v1/me").expect(200);
+    const users = await admin.get("/api/v1/admin/users").expect(200);
+    const normal = users.body.users.find((item: { role: string }) => item.role === "user");
+    await admin.post(`/api/v1/admin/users/${normal.id}/deactivate`).expect(200);
+    await user.get("/api/v1/me").expect(401);
+    await request(context.app).post("/api/v1/auth/login").send({ email: normal.email, password: "Rival-Dev-2026!" }).expect(401);
   });
 
   it("liefert einen schlanken Systemstatus", async () => {

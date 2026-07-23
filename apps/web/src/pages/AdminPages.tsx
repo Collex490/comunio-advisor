@@ -1,7 +1,8 @@
-import { AdminSystemStatusResponseSchema, AdminUsersResponseSchema, CreateInviteResponseSchema, InvitesResponseSchema } from "@comunio/contracts";
+import { AdminResetPasswordRequestSchema, AdminSystemStatusResponseSchema, AdminUpdateUserRoleRequestSchema, AdminUsersResponseSchema, CreateInviteResponseSchema, InvitesResponseSchema } from "@comunio/contracts";
 import { useEffect, useState, type FormEvent } from "react";
 import { NavLink } from "react-router-dom";
 import { fetchApi } from "../api/client";
+import { useAuth } from "../auth/useAuth";
 import { Loading } from "../components/States";
 
 function AdminNav() {
@@ -33,7 +34,10 @@ async function loadDashboard() {
 }
 
 export function AdminUsersPage() {
+  const { user: currentUser } = useAuth();
   const [data, setData] = useState<Awaited<ReturnType<typeof fetchUsers>> | null>(null);
+  const [resetUserId, setResetUserId] = useState<string | null>(null);
+  const [temporaryPassword, setTemporaryPassword] = useState("");
   const [error, setError] = useState("");
   const refresh = () => fetchUsers().then(setData).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Benutzer konnten nicht geladen werden."));
   useEffect(() => { void refresh(); }, []);
@@ -45,13 +49,48 @@ export function AdminUsersPage() {
       setError(reason instanceof Error ? reason.message : "Status konnte nicht geändert werden.");
     }
   }
+  async function changeRole(userId: string, role: "admin" | "user") {
+    setError("");
+    try {
+      setData(await fetchApi(`/admin/users/${userId}/role`, AdminUsersResponseSchema, { method: "POST", body: JSON.stringify(AdminUpdateUserRoleRequestSchema.parse({ role })) }));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Rolle konnte nicht geändert werden.");
+    }
+  }
+  async function resetPassword(event: FormEvent) {
+    event.preventDefault();
+    if (!resetUserId) return;
+    setError("");
+    try {
+      setData(await fetchApi(`/admin/users/${resetUserId}/reset-password`, AdminUsersResponseSchema, { method: "POST", body: JSON.stringify(AdminResetPasswordRequestSchema.parse({ password: temporaryPassword })) }));
+      setResetUserId(null);
+      setTemporaryPassword("");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Passwort konnte nicht zurückgesetzt werden.");
+    }
+  }
+  async function endSessions(userId: string) {
+    setError("");
+    try {
+      setData(await fetchApi(`/admin/users/${userId}/end-sessions`, AdminUsersResponseSchema, { method: "POST" }));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Sitzungen konnten nicht beendet werden.");
+    }
+  }
   return <section className="panel"><AdminNav /><h1>Benutzer</h1>{error && <p className="form-error" role="alert">{error}</p>}{!data ? <Loading /> : <>
     <p>{data.activeUserCount} von {data.userLimit} Benutzerplätzen belegt. Freie Plätze: {data.freeSlots}.</p>
     <div className="table-list">{data.users.map((user) => <article className="table-row" key={user.id}>
       <span><strong>{user.displayName}</strong><small>{user.email}</small></span>
-      <span>{user.role === "admin" ? "ADMIN" : "USER"} · {user.status}</span>
-      {user.role === "user" && <button className="button button--secondary" onClick={() => void setStatus(user.id, user.status === "active" ? "deactivate" : "activate")}>{user.status === "active" ? "Deaktivieren" : "Aktivieren"}</button>}
+      <span>{user.role.toUpperCase()} · {user.status}{user.mustChangePassword ? " · Passwortwechsel nötig" : ""}<small>{user.lastLoginAt ? `Letzter Login ${new Date(user.lastLoginAt).toLocaleString("de-DE")}` : "Noch kein Login erfasst"}</small></span>
+      <span>{currentUser?.role === "superadmin" && user.role !== "superadmin" ? <select value={user.role} onChange={(event) => void changeRole(user.id, event.target.value as "admin" | "user")}><option value="user">user</option><option value="admin">admin</option></select> : <small>Rolle geschützt</small>}</span>
+      <span className="session-actions">{user.role !== "superadmin" && <button className="button button--secondary" onClick={() => void setStatus(user.id, user.status === "active" ? "deactivate" : "activate")}>{user.status === "active" ? "Sperren" : "Entsperren"}</button>}<button className="button button--secondary" onClick={() => setResetUserId(user.id)}>Passwort resetten</button>{currentUser?.id !== user.id && <button className="button button--secondary" onClick={() => void endSessions(user.id)}>Sessions beenden</button>}</span>
     </article>)}</div>
+    {resetUserId && <form className="session-form" onSubmit={resetPassword}>
+      <h2>Temporäres Passwort setzen</h2>
+      <p>Das Passwort wird nicht angezeigt oder gespeichert; bestehende Sessions des Benutzers werden beendet.</p>
+      <label>Neues temporäres Passwort<input type="password" autoComplete="new-password" value={temporaryPassword} onChange={(event) => setTemporaryPassword(event.target.value)} required /></label>
+      <div className="session-actions"><button className="button">Speichern</button><button className="button button--secondary" type="button" onClick={() => setResetUserId(null)}>Abbrechen</button></div>
+    </form>}
   </>}</section>;
 }
 

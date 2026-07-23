@@ -7,7 +7,7 @@ export function RegisterPage() {
 
   return (
     <main className="auth-shell">
-      <Link className="auth-brand" to="/"><span className="brand-mark">CA</span> Comunio Advisor</Link>
+      <Link className="auth-brand" to="/"><span className="brand-mark">FL</span> Football Lab</Link>
       <section className="auth-card">
         <span className="hero-kicker">Einladung erforderlich</span>
         <h1>Registrierung geschlossen</h1>

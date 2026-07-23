@@ -9,8 +9,9 @@ export const UserSummarySchema = z.object({
   id: IdSchema,
   email: z.string().email(),
   displayName: z.string().min(1),
-  role: z.enum(["user", "admin"]),
-  status: z.enum(["active", "disabled"])
+  role: z.enum(["superadmin", "admin", "user"]),
+  status: z.enum(["active", "disabled"]),
+  mustChangePassword: z.boolean()
 });
 export type UserSummary = z.infer<typeof UserSummarySchema>;
 
@@ -160,7 +161,9 @@ export const InviteStatusSchema = z.enum(["active", "expired", "used", "revoked"
 export type InviteStatus = z.infer<typeof InviteStatusSchema>;
 export const AdminUserSchema = UserSummarySchema.extend({
   createdAt: IsoDateSchema.nullable(),
-  updatedAt: IsoDateSchema.nullable()
+  updatedAt: IsoDateSchema.nullable(),
+  lastLoginAt: IsoDateSchema.nullable(),
+  lockedAt: IsoDateSchema.nullable()
 });
 export type AdminUser = z.infer<typeof AdminUserSchema>;
 export const InviteSchema = z.object({
@@ -197,6 +200,14 @@ export const CompleteInviteRegistrationRequestSchema = z.object({
 });
 export type CompleteInviteRegistrationRequest = z.infer<typeof CompleteInviteRegistrationRequestSchema>;
 export const AdminUsersResponseSchema = z.object({ users: z.array(AdminUserSchema), activeUserCount: z.number().int().nonnegative(), userLimit: z.literal(3), freeSlots: z.number().int().nonnegative() });
+export const AdminUpdateUserRoleRequestSchema = z.object({ role: z.enum(["admin", "user"]) });
+export const AdminResetPasswordRequestSchema = z.object({ password: PasswordSchema });
+export const ChangeOwnPasswordRequestSchema = z.object({
+  currentPassword: z.string().min(1).max(128).optional(),
+  newPassword: PasswordSchema,
+  confirmPassword: z.string().min(1).max(128)
+}).refine((value) => value.newPassword === value.confirmPassword, { path: ["confirmPassword"], message: "Die Passwörter stimmen nicht überein." });
+export type ChangeOwnPasswordRequest = z.infer<typeof ChangeOwnPasswordRequestSchema>;
 export const AdminSystemStatusResponseSchema = z.object({
   version: z.string(),
   api: z.object({ status: z.literal("ok") }),

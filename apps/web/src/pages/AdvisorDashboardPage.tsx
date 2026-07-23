@@ -34,7 +34,7 @@ export function AdvisorDashboardPage() {
   const topPlayers = [...(squad?.players ?? [])].sort((a, b) => (b.marketValue ?? -1) - (a.marketValue ?? -1)).slice(0, 5);
 
   return <>
-    <PageIntro eyebrow="Dein Überblick" title="Comunio Advisor">
+    <PageIntro eyebrow="Dein Überblick" title="Football Lab">
       {status} · {syncStatus?.run ? `letzter Sync ${new Date(syncStatus.run.startedAt).toLocaleString("de-DE")}` : "noch kein erfolgreicher Sync"}
       {historySummary?.availability.lastCapturedAt ? ` · letzter Snapshot ${new Date(historySummary.availability.lastCapturedAt).toLocaleString("de-DE")}` : ""}
     </PageIntro>

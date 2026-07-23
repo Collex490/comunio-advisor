@@ -11,7 +11,7 @@ export function MirrorPage() {
   return (
     <main className="mirror">
       <header>
-        <div><span>Comunio Advisor · Mirror</span><h1>{data.teamName}</h1></div>
+        <div><span>Football Lab · Mirror</span><h1>{data.teamName}</h1></div>
         <p>{data.leagueName}</p>
       </header>
       <section className="mirror-stats">

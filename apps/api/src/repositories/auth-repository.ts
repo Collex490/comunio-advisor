@@ -9,8 +9,11 @@ export type UserRow = {
   normalized_email: string;
   password_hash: string;
   display_name: string;
-  role: "user" | "admin";
+  role: "superadmin" | "admin" | "user";
   status: "active" | "disabled";
+  must_change_password: number;
+  last_login_at: string | null;
+  locked_at: string | null;
 };
 
 type InviteRow = {
@@ -22,19 +25,19 @@ type InviteRow = {
   created_by: string;
   created_by_email: string | null;
   created_by_display_name: string | null;
-  created_by_role: "user" | "admin" | null;
+  created_by_role: "superadmin" | "user" | "admin" | null;
   created_by_status: "active" | "disabled" | null;
   used_at: string | null;
   used_by: string | null;
   used_by_email: string | null;
   used_by_display_name: string | null;
-  used_by_role: "user" | "admin" | null;
+  used_by_role: "superadmin" | "user" | "admin" | null;
   used_by_status: "active" | "disabled" | null;
   revoked_at: string | null;
   revoked_by: string | null;
   revoked_by_email: string | null;
   revoked_by_display_name: string | null;
-  revoked_by_role: "user" | "admin" | null;
+  revoked_by_role: "superadmin" | "user" | "admin" | null;
   revoked_by_status: "active" | "disabled" | null;
 };
 
@@ -47,23 +50,27 @@ export class AuthRepository {
 
   findUserByEmail(email: string): UserRow | undefined {
     return this.db.prepare(`
-      SELECT id, email, normalized_email, password_hash, display_name, role, status
+      SELECT id, email, normalized_email, password_hash, display_name, role, status,
+             must_change_password, last_login_at, locked_at
       FROM users WHERE normalized_email = ?
     `).get(normalizeEmail(email)) as UserRow | undefined;
   }
 
   findUserById(id: string): UserRow | undefined {
     return this.db.prepare(`
-      SELECT id, email, normalized_email, password_hash, display_name, role, status
+      SELECT id, email, normalized_email, password_hash, display_name, role, status,
+             must_change_password, last_login_at, locked_at
       FROM users WHERE id = ?
     `).get(id) as UserRow | undefined;
   }
 
   listUsers(): AdminUser[] {
     return this.db.prepare(`
-      SELECT id, email, display_name AS displayName, role, status, created_at AS createdAt, updated_at AS updatedAt
+      SELECT id, email, display_name AS displayName, role, status,
+             must_change_password AS mustChangePassword,
+             created_at AS createdAt, updated_at AS updatedAt, last_login_at AS lastLoginAt, locked_at AS lockedAt
       FROM users ORDER BY role, display_name
-    `).all() as AdminUser[];
+    `).all().map((row) => ({ ...(row as Omit<AdminUser, "mustChangePassword"> & { mustChangePassword: number }), mustChangePassword: Boolean((row as { mustChangePassword: number }).mustChangePassword) })) as AdminUser[];
   }
 
   countActiveNormalUsers(): number {
@@ -73,10 +80,46 @@ export class AuthRepository {
 
   setUserStatus(userId: string, status: "active" | "disabled"): UserSummary {
     const now = new Date().toISOString();
-    const result = this.db.prepare("UPDATE users SET status = ?, updated_at = ? WHERE id = ? AND role = 'user'")
-      .run(status, now, userId);
+    const result = this.db.prepare("UPDATE users SET status = ?, locked_at = ?, updated_at = ? WHERE id = ? AND role != 'superadmin'")
+      .run(status, status === "disabled" ? now : null, now, userId);
+    if (result.changes === 0) throw new AppError(404, "USER_NOT_FOUND", "Benutzer nicht gefunden oder nicht änderbar.");
+    if (status === "disabled") this.deleteSessionsForUser(userId);
+    return this.toSummary(this.findUserById(userId)!);
+  }
+
+  updateUserRole(userId: string, role: "admin" | "user"): UserSummary {
+    const now = new Date().toISOString();
+    const result = this.db.prepare("UPDATE users SET role = ?, updated_at = ? WHERE id = ? AND role != 'superadmin'")
+      .run(role, now, userId);
     if (result.changes === 0) throw new AppError(404, "USER_NOT_FOUND", "Benutzer nicht gefunden oder nicht änderbar.");
     return this.toSummary(this.findUserById(userId)!);
+  }
+
+  resetPassword(userId: string, passwordHash: string): UserSummary {
+    const now = new Date().toISOString();
+    const result = this.db.prepare("UPDATE users SET password_hash = ?, must_change_password = 1, updated_at = ? WHERE id = ?")
+      .run(passwordHash, now, userId);
+    if (result.changes === 0) throw new AppError(404, "USER_NOT_FOUND", "Benutzer nicht gefunden.");
+    this.deleteSessionsForUser(userId);
+    return this.toSummary(this.findUserById(userId)!);
+  }
+
+  changeOwnPassword(userId: string, passwordHash: string): UserSummary {
+    const now = new Date().toISOString();
+    this.db.prepare("UPDATE users SET password_hash = ?, must_change_password = 0, updated_at = ? WHERE id = ?")
+      .run(passwordHash, now, userId);
+    this.deleteSessionsForUser(userId);
+    return this.toSummary(this.findUserById(userId)!);
+  }
+
+  countSuperadmins(): number {
+    return (this.db.prepare("SELECT COUNT(*) AS count FROM users WHERE role = 'superadmin' AND status = 'active'")
+      .get() as { count: number }).count;
+  }
+
+  recordLogin(userId: string): void {
+    this.db.prepare("UPDATE users SET last_login_at = ? WHERE id = ?")
+      .run(new Date().toISOString(), userId);
   }
 
   createUserWithTeam(input: { displayName: string; email: string; passwordHash: string }): UserRow {
@@ -194,7 +237,8 @@ export class AuthRepository {
   findActiveSession(tokenHash: string): UserRow | undefined {
     const now = new Date().toISOString();
     const row = this.db.prepare(`
-      SELECT u.id, u.email, u.normalized_email, u.password_hash, u.display_name, u.role, u.status
+      SELECT u.id, u.email, u.normalized_email, u.password_hash, u.display_name, u.role, u.status,
+             u.must_change_password, u.last_login_at, u.locked_at
       FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = ? AND s.expires_at > ? AND u.status = 'active'
     `).get(tokenHash, now) as UserRow | undefined;
@@ -204,6 +248,10 @@ export class AuthRepository {
 
   deleteSession(tokenHash: string): void {
     this.db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(tokenHash);
+  }
+
+  deleteSessionsForUser(userId: string): void {
+    this.db.prepare("DELETE FROM sessions WHERE user_id = ?").run(userId);
   }
 
   expireSession(tokenHash: string): void {
@@ -217,7 +265,7 @@ export class AuthRepository {
   }
 
   toSummary(row: UserRow): UserSummary {
-    return { id: row.id, email: row.email, displayName: row.display_name, role: row.role, status: row.status };
+    return { id: row.id, email: row.email, displayName: row.display_name, role: row.role, status: row.status, mustChangePassword: Boolean(row.must_change_password) };
   }
 
   private inviteSelectSql(suffix: string): string {
@@ -247,7 +295,7 @@ export class AuthRepository {
     const displayName = row[`${prefix}_display_name`];
     const role = row[`${prefix}_role`];
     const status = row[`${prefix}_status`];
-    return id && email && displayName && role && status ? { id, email, displayName, role, status } : null;
+    return id && email && displayName && role && status ? { id, email, displayName, role, status, mustChangePassword: false } : null;
   }
 
   private toInvite(row: InviteRow): Invite {

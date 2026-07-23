@@ -57,7 +57,7 @@ export function InviteRegisterPage() {
   }
 
   return <main className="auth-shell">
-    <Link className="auth-brand" to="/"><span className="brand-mark">CA</span> Comunio Advisor</Link>
+    <Link className="auth-brand" to="/"><span className="brand-mark">FL</span> Football Lab</Link>
     <form className="auth-card" onSubmit={submit}>
       <span className="hero-kicker">Einladung angenommen</span>
       <h1>Account erstellen</h1>
@@ -74,7 +74,7 @@ export function InviteRegisterPage() {
 
 function InviteError({ message }: { message: string }) {
   return <main className="auth-shell">
-    <Link className="auth-brand" to="/"><span className="brand-mark">CA</span> Comunio Advisor</Link>
+    <Link className="auth-brand" to="/"><span className="brand-mark">FL</span> Football Lab</Link>
     <section className="auth-card">
       <span className="hero-kicker">Einladung nicht gültig</span>
       <h1>Registrierung nicht möglich</h1>

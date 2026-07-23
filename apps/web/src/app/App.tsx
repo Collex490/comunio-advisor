@@ -16,6 +16,7 @@ import { NotificationsPage } from "../pages/NotificationsPage";
 import { RegisterPage } from "../pages/RegisterPage";
 import { InviteRegisterPage } from "../pages/InviteRegisterPage";
 import { AdminDashboardPage, AdminInvitesPage, AdminSystemPage, AdminUsersPage } from "../pages/AdminPages";
+import { ChangePasswordPage } from "../pages/ChangePasswordPage";
 import { ClubProfilePage } from "../pages/ClubProfilePage";
 import { PublicClubPage } from "../pages/PublicClubPage";
 import { LeagueClubsPage } from "../pages/LeagueClubsPage";
@@ -28,6 +29,7 @@ export function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/invite/:token" element={<InviteRegisterPage />} />
+      <Route path="/change-password" element={<ChangePasswordPage />} />
       <Route path="/clubs/:slug" element={<PublicClubPage />} />
       <Route element={<ProtectedRoute />}>
         <Route path="/mirror" element={<MirrorPage />} />

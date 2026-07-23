@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import type { CompleteInviteRegistrationRequest, CreateInviteRequest, UserSummary, LoginRequest, RegisterRequest } from "@comunio/contracts";
+import type { ChangeOwnPasswordRequest, CompleteInviteRegistrationRequest, CreateInviteRequest, UserSummary, LoginRequest, RegisterRequest } from "@comunio/contracts";
 import { AppError } from "../errors.js";
 import type { AuthRepository } from "../repositories/auth-repository.js";
 import { PasswordService } from "../security/password.js";
@@ -29,6 +29,7 @@ export class AuthService {
       email: input.email,
       passwordHash
     });
+    this.repository.recordLogin(row.id);
     return this.startSession(this.repository.toSummary(row));
   }
 
@@ -71,8 +72,48 @@ export class AuthService {
 
   setUserStatus(admin: UserSummary, userId: string, status: "active" | "disabled") {
     this.requireAdmin(admin);
-    if (admin.id === userId) throw new AppError(400, "SELF_DISABLE_FORBIDDEN", "Du kannst deinen eigenen Admin-Account hier nicht deaktivieren.");
+    if (admin.id === userId) throw new AppError(400, "SELF_DISABLE_FORBIDDEN", "Du kannst deinen eigenen Account hier nicht deaktivieren.");
+    const target = this.repository.findUserById(userId);
+    if (!target) throw new AppError(404, "USER_NOT_FOUND", "Benutzer nicht gefunden.");
+    if (target.role === "superadmin") throw new AppError(403, "SUPERADMIN_PROTECTED", "Superadmins können hier nicht gesperrt werden.");
     return this.repository.setUserStatus(userId, status);
+  }
+
+  updateUserRole(admin: UserSummary, userId: string, role: "admin" | "user") {
+    this.requireSuperadmin(admin);
+    if (admin.id === userId) throw new AppError(400, "SELF_ROLE_CHANGE_FORBIDDEN", "Du kannst deine eigene Superadmin-Rolle nicht entfernen.");
+    return this.repository.updateUserRole(userId, role);
+  }
+
+  async resetPassword(admin: UserSummary, userId: string, password: string) {
+    this.requireAdmin(admin);
+    const target = this.repository.findUserById(userId);
+    if (!target) throw new AppError(404, "USER_NOT_FOUND", "Benutzer nicht gefunden.");
+    if (target.role === "superadmin" && admin.role !== "superadmin") {
+      throw new AppError(403, "SUPERADMIN_REQUIRED", "Nur Superadmins dürfen Superadmin-Passwörter zurücksetzen.");
+    }
+    const passwordHash = await this.passwords.hash(password);
+    return this.repository.resetPassword(userId, passwordHash);
+  }
+
+  endUserSessions(admin: UserSummary, userId: string): void {
+    this.requireAdmin(admin);
+    if (admin.id === userId) throw new AppError(400, "SELF_SESSION_END_FORBIDDEN", "Du kannst deine eigene Sitzung hier nicht beenden.");
+    if (!this.repository.findUserById(userId)) throw new AppError(404, "USER_NOT_FOUND", "Benutzer nicht gefunden.");
+    this.repository.deleteSessionsForUser(userId);
+  }
+
+  async changeOwnPassword(user: UserSummary, input: ChangeOwnPasswordRequest): Promise<AuthResult> {
+    const row = this.repository.findUserById(user.id);
+    if (!row || row.status !== "active") throw new AppError(401, "UNAUTHENTICATED", "Anmeldung erforderlich.");
+    if (!row.must_change_password) {
+      if (!input.currentPassword) throw new AppError(400, "CURRENT_PASSWORD_REQUIRED", "Bitte gib dein aktuelles Passwort ein.");
+      const valid = await this.passwords.verify(input.currentPassword, row.password_hash);
+      if (!valid) throw new AppError(401, "INVALID_CREDENTIALS", "Das aktuelle Passwort ist ungültig.");
+    }
+    const passwordHash = await this.passwords.hash(input.newPassword);
+    const updated = this.repository.changeOwnPassword(user.id, passwordHash);
+    return this.startSession(updated);
   }
 
   async completeInviteRegistration(input: CompleteInviteRegistrationRequest): Promise<AuthResult> {
@@ -128,6 +169,10 @@ export class AuthService {
   }
 
   private requireAdmin(user: UserSummary): void {
-    if (user.role !== "admin") throw new AppError(403, "ADMIN_REQUIRED", "Administratorrechte erforderlich.");
+    if (user.role !== "admin" && user.role !== "superadmin") throw new AppError(403, "ADMIN_REQUIRED", "Administratorrechte erforderlich.");
+  }
+
+  private requireSuperadmin(user: UserSummary): void {
+    if (user.role !== "superadmin") throw new AppError(403, "SUPERADMIN_REQUIRED", "Superadminrechte erforderlich.");
   }
 }

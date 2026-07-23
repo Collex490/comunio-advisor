@@ -19,6 +19,9 @@ import {
   CompleteInviteRegistrationRequestSchema,
   CreateInviteRequestSchema,
   CreateInviteResponseSchema,
+  ChangeOwnPasswordRequestSchema,
+  AdminResetPasswordRequestSchema,
+  AdminUpdateUserRoleRequestSchema,
   SquadResponseSchema,
   TeamSummarySchema,
   TransferMarketResponseSchema,
@@ -147,6 +150,14 @@ export function authRoutes(
     sendValidated(res, LogoutResponseSchema, { ok: true });
   });
 
+  router.post("/change-password", asyncRoute(async (req, res) => {
+    if (!req.user) throw new AppError(401, "UNAUTHENTICATED", "Anmeldung erforderlich.");
+    const input = ChangeOwnPasswordRequestSchema.parse(req.body);
+    const result = await services.auth.changeOwnPassword(currentUser(req), input);
+    res.cookie(cookieName, result.sessionToken, cookieOptions);
+    sendValidated(res, AuthSuccessResponseSchema, { user: result.user });
+  }));
+
   router.get("/session", (req, res) =>
     sendValidated(res, AuthSessionResponseSchema, { user: req.user || null }));
   return router;
@@ -168,7 +179,8 @@ export function publicApiRoutes(repositories: Repositories, services: Services):
 }
 
 function requireAdminUser(req: Express.Request): void {
-  if (currentUser(req).role !== "admin") throw new AppError(403, "ADMIN_REQUIRED", "Administratorrechte erforderlich.");
+  const role = currentUser(req).role;
+  if (role !== "admin" && role !== "superadmin") throw new AppError(403, "ADMIN_REQUIRED", "Administratorrechte erforderlich.");
 }
 
 export function protectedApiRoutes(services: Services, repositories: Repositories): Router {
@@ -186,6 +198,23 @@ export function protectedApiRoutes(services: Services, repositories: Repositorie
   router.post("/admin/users/:userId/activate", (req, res) => {
     requireAdminUser(req);
     services.auth.setUserStatus(currentUser(req), IdSchema.parse(req.params.userId), "active");
+    sendValidated(res, AdminUsersResponseSchema, services.auth.listUsers(currentUser(req)));
+  });
+  router.post("/admin/users/:userId/role", (req, res) => {
+    requireAdminUser(req);
+    const input = AdminUpdateUserRoleRequestSchema.parse(req.body);
+    services.auth.updateUserRole(currentUser(req), IdSchema.parse(req.params.userId), input.role);
+    sendValidated(res, AdminUsersResponseSchema, services.auth.listUsers(currentUser(req)));
+  });
+  router.post("/admin/users/:userId/reset-password", asyncRoute(async (req, res) => {
+    requireAdminUser(req);
+    const input = AdminResetPasswordRequestSchema.parse(req.body);
+    await services.auth.resetPassword(currentUser(req), IdSchema.parse(req.params.userId), input.password);
+    sendValidated(res, AdminUsersResponseSchema, services.auth.listUsers(currentUser(req)));
+  }));
+  router.post("/admin/users/:userId/end-sessions", (req, res) => {
+    requireAdminUser(req);
+    services.auth.endUserSessions(currentUser(req), IdSchema.parse(req.params.userId));
     sendValidated(res, AdminUsersResponseSchema, services.auth.listUsers(currentUser(req)));
   });
   router.get("/admin/invites", (req, res) => {

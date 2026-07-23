@@ -36,12 +36,13 @@ Der Klartext-Token wird niemals gespeichert.
 
 ## Rollenmodell
 
-- `admin`: darf Benutzer und Einladungen verwalten.
+- `superadmin`: darf Benutzer, Einladungen und Rollen verwalten.
+- `admin`: darf Benutzer und Einladungen verwalten, aber keine Rollen ändern.
 - `user`: normaler Advisor-Benutzer.
 
 Adminrechte werden ausschließlich serverseitig anhand der Session geprüft. Normale Benutzer können ihre Rolle nicht per API setzen.
 
-Der erste Administrator wird aktuell über den bestehenden Seed-/Bootstrap-Mechanismus angelegt. Für Produktion muss dieser Prozess kontrolliert ausgeführt werden; freie Registrierung ist dort per `OPEN_REGISTRATION_ENABLED=false` deaktiviert.
+Der erste Superadmin wird über den bestehenden Seed-/Bootstrap-Mechanismus angelegt. Migration `016_superadmin_password_reset.sql` hebt auf bestehenden Installationen den ersten vorhandenen Admin auf `superadmin`, falls noch kein Superadmin existiert. Für Produktion muss dieser Bootstrap kontrolliert ausgeführt werden; freie Registrierung ist dort per `OPEN_REGISTRATION_ENABLED=false` deaktiviert.
 
 ## Invite-Ablauf
 
@@ -77,10 +78,20 @@ Geschützt, nur Admin:
 - `GET /api/v1/admin/users`
 - `POST /api/v1/admin/users/:userId/deactivate`
 - `POST /api/v1/admin/users/:userId/activate`
+- `POST /api/v1/admin/users/:userId/reset-password`
+- `POST /api/v1/admin/users/:userId/end-sessions`
 - `GET /api/v1/admin/invites`
 - `POST /api/v1/admin/invites`
 - `POST /api/v1/admin/invites/:inviteId/revoke`
 - `GET /api/v1/admin/system`
+
+Geschützt, nur Superadmin:
+
+- `POST /api/v1/admin/users/:userId/role`
+
+Geschützt, angemeldeter Benutzer:
+
+- `POST /api/v1/auth/change-password`
 
 Freie Registrierung:
 
@@ -110,7 +121,11 @@ Neue Seiten:
 - keine Passwörter, Comunio-Daten oder Klartext-Tokens in Links außer dem notwendigen Einmal-Token
 - Einladungslisten enthalten den Klartext-Token nicht
 - Admin kann normale Benutzer deaktivieren/reaktivieren, aber keine Benutzer löschen
-- Admin kann sich über diese Admin-User-API nicht selbst deaktivieren
+- Admin kann bestehende Sessions eines anderen Benutzers beenden
+- Passwortreset nimmt ein neues temporäres Passwort entgegen, speichert nur den Hash, beendet bestehende Sessions und setzt `mustChangePassword`
+- Nach Login mit temporärem Passwort muss der Benutzer ein neues Passwort setzen
+- Superadmin-Rolle ist geschützt; nur Superadmins dürfen Rollen ändern
+- Die eigene letzte Superadmin-Rolle kann nicht über die Admin-API entfernt werden
 
 ## Offene Punkte
 

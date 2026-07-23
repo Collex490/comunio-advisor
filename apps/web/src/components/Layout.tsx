@@ -22,8 +22,8 @@ export function Layout({ showComunioStatus = false }: { showComunioStatus?: bool
   return <div className="shell">
     <header className="topbar">
       <NavLink className="brand" to="/">
-        <span className="brand-mark">{branding?.profile?.shortName?.slice(0,3) ?? "CA"}</span>
-        <span><strong>{branding?.profile?.clubName ?? "Comunio Advisor"}</strong><small>{branding?.profile?.shortName ? "Lokale Vereinsidentität" : "Lokale, regelbasierte Entscheidungshilfe"}</small></span>
+        <span className="brand-mark">{branding?.profile?.shortName?.slice(0,3) ?? "FL"}</span>
+        <span><strong>{branding?.profile?.clubName ?? "Football Lab"}</strong><small>{branding?.profile?.shortName ? "Lokale Vereinsidentität" : "Lokale, regelbasierte Entscheidungshilfe"}</small></span>
       </NavLink>
       {showComunioStatus && <HeaderComunioStatus />}
       <nav className="main-navigation" aria-label="Hauptnavigation">

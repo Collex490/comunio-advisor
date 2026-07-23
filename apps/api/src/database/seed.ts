@@ -35,7 +35,7 @@ export function seedDatabase(db: SqliteDatabase, options: SeedOptions = {}): voi
         (id, email, normalized_email, password_hash, display_name, role, status, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(seedIds.conoUser, "cono@example.invalid", "cono@example.invalid",
-      bcrypt.hashSync(conoPassword, rounds), "Cono", "admin", "active", now, now);
+      bcrypt.hashSync(conoPassword, rounds), "Cono", "superadmin", "active", now, now);
     db.prepare(`
       INSERT OR IGNORE INTO users
         (id, email, normalized_email, password_hash, display_name, role, status, created_at, updated_at)

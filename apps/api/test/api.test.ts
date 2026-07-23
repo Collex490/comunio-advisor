@@ -37,7 +37,7 @@ describe("API und private Daten", () => {
     expect(response.body.playerCount).toBe(3);
   });
 
-  it("gibt niemals Passwort-Hash oder Session-ID aus", async () => {
+  it("gibt niemals Passwort-Hash, Passwortwert oder Session-ID aus", async () => {
     const agent = request.agent(context.app);
     await loginCono(agent);
     const responses = await Promise.all([
@@ -47,7 +47,9 @@ describe("API und private Daten", () => {
     ]);
     for (const response of responses) {
       const value = JSON.stringify(response.body).toLowerCase();
-      expect(value).not.toContain("password");
+      expect(value).not.toContain("password_hash");
+      expect(value).not.toContain("passwordhash");
+      expect(value).not.toContain("cono-dev-2026");
       expect(value).not.toContain("session");
       expect(value).not.toContain("token_hash");
     }

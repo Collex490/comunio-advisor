@@ -1,8 +1,10 @@
 import {
   AuthSessionResponseSchema,
   AuthSuccessResponseSchema,
+  ChangeOwnPasswordRequestSchema,
   CompleteInviteRegistrationRequestSchema,
   LogoutResponseSchema,
+  type ChangeOwnPasswordRequest,
   type LoginRequest,
   type CompleteInviteRegistrationRequest,
   type RegisterRequest,
@@ -17,6 +19,7 @@ export type AuthContextValue = {
   login(input: LoginRequest): Promise<void>;
   register(input: RegisterRequest): Promise<void>;
   registerWithInvite(input: CompleteInviteRegistrationRequest): Promise<void>;
+  changePassword(input: ChangeOwnPasswordRequest): Promise<void>;
   logout(): Promise<void>;
 };
 
@@ -47,6 +50,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const result = await fetchApi("/auth/invites/register", AuthSuccessResponseSchema, {
         method: "POST",
         body: JSON.stringify(CompleteInviteRegistrationRequestSchema.parse(input))
+      });
+      setUser(result.user);
+    },
+    async changePassword(input) {
+      const result = await fetchApi("/auth/change-password", AuthSuccessResponseSchema, {
+        method: "POST",
+        body: JSON.stringify(ChangeOwnPasswordRequestSchema.parse(input))
       });
       setUser(result.user);
     },

@@ -31,6 +31,12 @@ export function runMigrations(db: SqliteDatabase, migrationsDir: string): void {
   for (const file of files) {
     if (applied.includes(file)) continue;
     const sql = fs.readFileSync(path.join(migrationsDir, file), "utf8");
+    if (sql.includes("-- @no-transaction")) {
+      db.exec(sql);
+      db.prepare("INSERT OR REPLACE INTO schema_migrations(version, applied_at) VALUES (?, ?)")
+        .run(file, new Date().toISOString());
+      continue;
+    }
     db.transaction(() => {
       db.exec(sql);
       db.prepare("INSERT OR REPLACE INTO schema_migrations(version, applied_at) VALUES (?, ?)")
