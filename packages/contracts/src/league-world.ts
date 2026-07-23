@@ -1,0 +1,17 @@
+import { z } from "zod";
+export const LeagueClubCardSchema=z.object({teamId:z.string(),managerName:z.string().nullable(),clubName:z.string(),shortName:z.string().nullable(),slug:z.string().nullable(),profileStatus:z.enum(["private","league","public","not_configured"]),primaryColor:z.string(),secondaryColor:z.string(),trainerName:z.string().nullable(),stadiumName:z.string().nullable(),motto:z.string().nullable(),logoUrl:z.string().nullable(),homeKitUrl:z.string().nullable(),awayKitUrl:z.string().nullable(),isOwnClub:z.boolean()});
+export const LeagueClubsResponseSchema=z.object({leagueName:z.string(),clubCount:z.number().int().nonnegative(),clubs:z.array(LeagueClubCardSchema)});
+export type LeagueClubCard=z.infer<typeof LeagueClubCardSchema>;
+export type LeagueClubsResponse=z.infer<typeof LeagueClubsResponseSchema>;
+export const MediaPostTypeSchema=z.enum(["rumor","scandal","club_news","transfer_rumor","matchday_headline","trainer_quote","fan_reaction","weekly_recap"]);
+export const MediaPostSourceSchema=z.enum(["FACT_BASED","FICTIONAL_RUMOR","SATIRE","MANUAL"]);
+export const MediaPostVisibilitySchema=z.enum(["private","league","public"]);
+export const MediaPostStatusSchema=z.enum(["draft","published","archived"]);
+export const LeagueMediaPostSchema=z.object({id:z.string(),clubId:z.string().nullable(),clubName:z.string().nullable(),type:MediaPostTypeSchema,title:z.string(),teaser:z.string(),body:z.string(),sourceType:MediaPostSourceSchema,isAiGenerated:z.boolean(),isFictional:z.boolean(),isSatire:z.boolean(),visibility:MediaPostVisibilitySchema,status:MediaPostStatusSchema,publishedAt:z.string().nullable(),createdAt:z.string(),updatedAt:z.string(),fictionDisclaimer:z.string().nullable()});
+export type LeagueMediaPost=z.infer<typeof LeagueMediaPostSchema>;
+export const MediaPostsResponseSchema=z.object({posts:z.array(LeagueMediaPostSchema)});
+export type MediaPostInput=z.infer<typeof MediaPostInputSchema>;
+export const MediaPostInputSchema=z.object({clubId:z.string().nullable(),type:MediaPostTypeSchema,title:z.string().trim().min(1).max(160),teaser:z.string().trim().min(1).max(400),body:z.string().trim().min(1).max(10000),sourceType:MediaPostSourceSchema,visibility:MediaPostVisibilitySchema}).strict();
+export const ClubTimelineEventSchema=z.object({id:z.string(),clubId:z.string(),type:z.string(),title:z.string(),description:z.string().nullable(),eventDate:z.string(),sourceType:z.enum(["automatic","manual"]),isManual:z.boolean(),visibility:MediaPostVisibilitySchema});
+export const ClubTimelineResponseSchema=z.object({events:z.array(ClubTimelineEventSchema)});
+export type ClubTimelineEvent=z.infer<typeof ClubTimelineEventSchema>;

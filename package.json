@@ -1,0 +1,35 @@
+{
+  "name": "comunio-advisor-web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Mehrbenutzer-Web-App für eine gemeinsame Comunio-Liga",
+  "engines": {
+    "node": "20.x"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "build:packages": "npm run build --workspace @comunio/contracts && npm run build --workspace @comunio/domain",
+    "predev": "npm run build:packages",
+    "dev": "concurrently -n api,web -c yellow,cyan \"npm run dev --workspace @comunio/api\" \"npm run dev --workspace @comunio/web\"",
+    "build": "npm run build:packages && npm run build --workspace @comunio/api && npm run build --workspace @comunio/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint .",
+    "pretest": "npm run build:packages",
+    "test": "vitest run",
+    "db:migrate": "npm run db:migrate --workspace @comunio/api",
+    "db:seed": "npm run db:seed --workspace @comunio/api",
+    "start": "npm run start --workspace @comunio/api"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.32.0",
+    "concurrently": "^9.2.0",
+    "eslint": "^9.32.0",
+    "globals": "^16.3.0",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.38.0",
+    "vitest": "^3.2.4"
+  }
+}

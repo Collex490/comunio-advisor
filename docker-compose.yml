@@ -1,0 +1,51 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      NODE_ENV: development
+      API_HOST: 0.0.0.0
+      API_PORT: 8787
+      DATABASE_PATH: /app/storage/database/comunio-advisor.sqlite
+      MIGRATIONS_DIR: /app/database/migrations
+      UPLOAD_DIR: /app/storage/uploads
+      SEED_ON_START: "true"
+      SEED_USER_PASSWORD: ${SEED_USER_PASSWORD:-Cono-Dev-2026!}
+      SEED_RIVAL_PASSWORD: ${SEED_RIVAL_PASSWORD:-Rival-Dev-2026!}
+      PASSWORD_HASH_ROUNDS: 12
+      SESSION_COOKIE_NAME: comunio_session
+      SESSION_TTL_SECONDS: 604800
+      SESSION_SECRET: ${SESSION_SECRET:-development-only-session-secret-change-before-production}
+      EXTERNAL_ACCOUNT_ENCRYPTION_KEY: ${EXTERNAL_ACCOUNT_ENCRYPTION_KEY:-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=}
+      EXTERNAL_ACCOUNT_ENCRYPTION_KEY_VERSION: v1
+      WEB_ORIGIN: http://127.0.0.1:8080
+      TRUST_PROXY: "false"
+      COMMUNIO_PROVIDER: premier-league
+    volumes:
+      - comunio_database:/app/storage/database
+      - comunio_uploads:/app/storage/uploads
+    ports:
+      - "127.0.0.1:8787:8787"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/health/ready').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:80"
+    restart: unless-stopped
+
+volumes:
+  comunio_database:
+  comunio_uploads:

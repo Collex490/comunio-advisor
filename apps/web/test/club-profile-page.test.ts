@@ -1,0 +1,5 @@
+import { describe, expect, it } from "vitest";
+import { buildClubProfilePayload } from "../src/pages/club-profile-payload.js";
+
+const input={clubName:"Squadra Castello Calcio",shortName:"Squadra Castello",primaryColor:"#0B0B0B",secondaryColor:"#D4AF37",accentColor:null,brandingEnabled:false,trainerPreferencesEnabled:false,trainerName:"Gennaro Gattuso",stadiumName:"Il Colosseo",foundedYear:2026,motto:"Vivi, Lotta, Vinci",description:"Intern",publicDescription:"Öffentlich",publicProfileEnabled:true,publicSlug:"squadra-castello",publicTrainerEnabled:true,publicStadiumEnabled:true,publicMottoEnabled:true,publicFoundedYearEnabled:true,publicSquadEnabled:true,publicHallOfFameEnabled:true};
+describe("ClubProfilePage payload",()=>{it("sends a flat root-level payload without profile wrapper",()=>{const payload=buildClubProfilePayload(input);expect(payload.clubName).toBe("Squadra Castello Calcio");expect(payload).not.toHaveProperty("profile");expect(payload.trainerName).toBe("Gennaro Gattuso");expect(payload.publicSquadEnabled).toBe(true);});});

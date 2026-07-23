@@ -1,0 +1,23 @@
+import { randomUUID } from "node:crypto";
+import type { PlayerAiInsight } from "@comunio/contracts";
+import type { SqliteDatabase } from "../database/database.js";
+
+export class AiRepository {
+  constructor(private readonly db: SqliteDatabase) {}
+  latest(playerId: string): PlayerAiInsight | null {
+    const row = this.db.prepare("SELECT * FROM player_ai_insights WHERE player_id=? ORDER BY generated_at DESC LIMIT 1").get(playerId) as Record<string, unknown> | undefined;
+    if (!row) return null;
+    const sources = this.db.prepare("SELECT article_id AS id FROM player_ai_insight_sources WHERE insight_id=? ORDER BY ordinal").all(row.id).map((item) => (item as { id: string }).id);
+    return { id: row.id as string, playerId: row.player_id as string, generatedAt: row.generated_at as string, validUntil: row.valid_until as string, model: row.model as string, status: row.status as PlayerAiInsight["status"], summary: row.summary as string, currentSituation: row.current_situation as string, comunioImpact: row.comunio_impact as string, recommendation: row.recommendation as PlayerAiInsight["recommendation"], recommendationStrength: row.recommendation_strength as PlayerAiInsight["recommendationStrength"], confidence: row.confidence as PlayerAiInsight["confidence"], evidenceQuality: row.evidence_quality as PlayerAiInsight["evidenceQuality"], riskFactors: JSON.parse(row.risk_factors as string), positiveSignals: JSON.parse(row.positive_signals as string), openQuestions: JSON.parse(row.open_questions as string), citedArticleIds: sources, sourceCount: row.source_count as number, newestSourceAt: row.newest_source_at as string | null, oldestSourceAt: row.oldest_source_at as string | null, inputFingerprint: row.input_fingerprint as string, promptVersion: row.prompt_version as string, schemaVersion: row.schema_version as string };
+  }
+  save(insight: PlayerAiInsight): void {
+    const transaction = this.db.transaction(() => {
+      this.db.prepare(`INSERT INTO player_ai_insights(id,player_id,generated_at,valid_until,provider,model,status,summary,current_situation,comunio_impact,recommendation,recommendation_strength,confidence,evidence_quality,risk_factors,positive_signals,open_questions,source_count,newest_source_at,oldest_source_at,input_fingerprint,prompt_version,schema_version) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(insight.id, insight.playerId, insight.generatedAt, insight.validUntil, insight.model === "" ? "unknown" : "openai", insight.model, insight.status, insight.summary, insight.currentSituation, insight.comunioImpact, insight.recommendation, insight.recommendationStrength, insight.confidence, insight.evidenceQuality, JSON.stringify(insight.riskFactors), JSON.stringify(insight.positiveSignals), JSON.stringify(insight.openQuestions), insight.sourceCount, insight.newestSourceAt, insight.oldestSourceAt, insight.inputFingerprint, insight.promptVersion, insight.schemaVersion);
+      const source = this.db.prepare("INSERT INTO player_ai_insight_sources(insight_id,article_id,ordinal) VALUES(?,?,?)"); for (const [ordinal, articleId] of insight.citedArticleIds.entries()) source.run(insight.id, articleId, ordinal);
+      const signal = this.db.prepare("INSERT INTO player_ai_insight_signals(insight_id,type,value,ordinal) VALUES(?,?,?,?)"); for (const [ordinal, value] of insight.positiveSignals.entries()) signal.run(insight.id, "positive", value, ordinal); for (const [ordinal, value] of insight.riskFactors.entries()) signal.run(insight.id, "risk", value, ordinal);
+    }); transaction();
+  }
+  startRefresh(playerId: string, provider: string, model: string | null, fingerprint: string, sourceCount: number): string { const id = randomUUID(); this.db.prepare("INSERT INTO player_ai_refreshes(id,player_id,started_at,status,provider,model,input_fingerprint,source_count) VALUES(?,?,?,'running',?,?,?,?)").run(id, playerId, new Date().toISOString(), provider, model, fingerprint, sourceCount); return id; }
+  finishRefresh(input: { id: string; status: string; errorCode?: string | null; inputTokens?: number; outputTokens?: number }): void { this.db.prepare("UPDATE player_ai_refreshes SET completed_at=?,status=?,error_code=?,token_usage_input=?,token_usage_output=? WHERE id=?").run(new Date().toISOString(), input.status, input.errorCode ?? null, input.inputTokens ?? null, input.outputTokens ?? null, input.id); }
+  latestRefresh(playerId: string) { return this.db.prepare("SELECT id,completed_at AS completedAt,status,error_code AS errorCode FROM player_ai_refreshes WHERE player_id=? ORDER BY started_at DESC LIMIT 1").get(playerId) as { id: string; completedAt: string | null; status: string; errorCode: string | null } | undefined; }
+}

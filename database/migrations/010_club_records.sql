@@ -1,0 +1,10 @@
+ALTER TABLE club_profiles ADD COLUMN public_club_records_enabled INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE club_profiles ADD COLUMN public_transfer_records_enabled INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE club_profiles ADD COLUMN public_market_value_records_enabled INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE club_profiles ADD COLUMN public_points_records_enabled INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE club_profiles ADD COLUMN public_lineup_records_enabled INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE club_profiles ADD COLUMN public_captaincy_records_enabled INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE club_profiles ADD COLUMN public_curiosities_enabled INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE club_profiles ADD COLUMN public_manual_awards_enabled INTEGER NOT NULL DEFAULT 0;
+CREATE TABLE IF NOT EXISTS manual_club_awards (id TEXT PRIMARY KEY, local_user_id TEXT NOT NULL, community_id TEXT NOT NULL, title TEXT NOT NULL, player_id TEXT, season_or_year TEXT NOT NULL, dedication TEXT NOT NULL, is_public INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, FOREIGN KEY(local_user_id) REFERENCES users(id) ON DELETE CASCADE);
+CREATE INDEX IF NOT EXISTS idx_manual_club_awards_owner ON manual_club_awards(local_user_id,community_id);

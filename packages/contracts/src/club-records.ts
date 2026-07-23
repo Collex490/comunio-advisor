@@ -1,0 +1,11 @@
+import { z } from "zod";
+export const RecordCategorySchema=z.enum(["transfer","market_value","points","loyalty","lineup","captaincy","squad","curiosity","seasonal"]);
+export const RecordConfidenceSchema=z.enum(["exact","derived","partial","insufficient"]);
+export const RecordSourceTypeSchema=z.enum(["snapshot","transfer_record","lineup_history","role_history","analysis_history","mixed"]);
+export const ClubRecordSchema=z.object({id:z.string(),category:RecordCategorySchema,recordType:z.string(),title:z.string(),description:z.string(),playerId:z.string().nullable(),secondaryPlayerId:z.string().nullable(),value:z.number().nullable(),formattedValue:z.string().nullable(),unit:z.string().nullable(),occurredAt:z.string().nullable(),periodStart:z.string().nullable(),periodEnd:z.string().nullable(),season:z.string().nullable(),sourceType:RecordSourceTypeSchema,sourceIds:z.array(z.string()),confidence:RecordConfidenceSchema,calculationVersion:z.string(),isPublic:z.boolean(),generatedAt:z.string(),manual:z.boolean()}).strict();
+export type ClubRecord=z.infer<typeof ClubRecordSchema>;
+export const ClubRecordsResponseSchema=z.object({records:z.array(ClubRecordSchema),recordingStartedAt:z.string().nullable()});
+export type ClubRecordsResponse=z.infer<typeof ClubRecordsResponseSchema>;
+export const ClubRecordVisibilitySchema=z.object({publicClubRecordsEnabled:z.boolean(),publicTransferRecordsEnabled:z.boolean(),publicMarketValueRecordsEnabled:z.boolean(),publicPointsRecordsEnabled:z.boolean(),publicLineupRecordsEnabled:z.boolean(),publicCaptaincyRecordsEnabled:z.boolean(),publicCuriositiesEnabled:z.boolean(),publicManualAwardsEnabled:z.boolean()});
+export type ClubRecordVisibility=z.infer<typeof ClubRecordVisibilitySchema>;
+export const ManualAwardSchema=z.object({id:z.string(),title:z.string().min(1).max(120),playerId:z.string().nullable(),seasonOrYear:z.string().min(1).max(20),dedication:z.string().min(1).max(500),isPublic:z.boolean(),createdAt:z.string(),manual:z.literal(true)});

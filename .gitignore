@@ -1,0 +1,49 @@
+node_modules/
+dist/
+coverage/
+.env
+*.log
+storage/database/*
+!storage/database/.gitkeep
+storage/uploads/*
+!storage/uploads/.gitkeep
+.vite/
+*.tsbuildinfo
+.DS_Store
+Thumbs.db
+# Production environment
+.env.production
+.env.local
+.env.*.local
+
+# SQLite
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+
+# Production data
+production-data/
+backups/
+logs/
+
+# UGREEN deployment
+secrets/
+data/
+
+# IDE
+.vscode/settings.json
+
+# OS
+ehthumbs.db
+# Environment examples bleiben erlaubt
+!.env.development.example
+!.env.production.example
+
+# npm
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Docker
+docker-compose.override.yml
+env.production

@@ -1,0 +1,94 @@
+name: comunio-advisor
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    env_file:
+      - ../../secrets/.env.production
+    environment:
+      NODE_ENV: production
+      API_HOST: 0.0.0.0
+      API_PORT: 8787
+      DATABASE_PATH: /app/storage/database/comunio-advisor.sqlite
+      MIGRATIONS_DIR: /app/database/migrations
+      UPLOAD_DIR: /app/storage/uploads
+      TRUST_PROXY: "true"
+      SEED_ON_START: "false"
+    volumes:
+      - ../../data/database:/app/storage/database
+      - ../../data/uploads:/app/storage/uploads
+    expose:
+      - "8787"
+    networks:
+      - advisor_internal
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://127.0.0.1:8787/health/ready').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 20s
+    restart: unless-stopped
+    stop_grace_period: 20s
+    mem_limit: 768m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "8080:80"
+    networks:
+      - advisor_internal
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - wget -qO- http://127.0.0.1/health/web >/dev/null 2>&1 || exit 1
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 10s
+    restart: unless-stopped
+    mem_limit: 256m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.2.0
+    profiles:
+      - tunnel
+    env_file:
+      - ../../secrets/.env.production
+    command: tunnel --no-autoupdate run
+    depends_on:
+      web:
+        condition: service_healthy
+    networks:
+      - advisor_internal
+    restart: unless-stopped
+    mem_limit: 128m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+networks:
+  advisor_internal:
+    driver: bridge

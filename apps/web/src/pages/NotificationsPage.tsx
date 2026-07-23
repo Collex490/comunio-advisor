@@ -1,0 +1,16 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { NotificationActionResponseSchema, NotificationReadAllResponseSchema, NotificationSummarySchema, NotificationsResponseSchema, type Notification } from "@comunio/contracts";
+import { fetchApi } from "../api/client";
+import { ErrorState, Loading, PageIntro } from "../components/States";
+
+export function NotificationsPage() {
+  const [items,setItems]=useState<Notification[]>([]); const [summary,setSummary]=useState<ReturnType<typeof NotificationSummarySchema.parse>|null>(null); const [error,setError]=useState<string|null>(null); const [filter,setFilter]=useState("");
+  async function load(){ try { setError(null); const query=filter?`?status=${encodeURIComponent(filter)}`:""; const result=await fetchApi(`/me/comunio/notifications${query}`,NotificationsResponseSchema); setItems(result.notifications); setSummary(await fetchApi("/me/comunio/notifications/summary",NotificationSummarySchema)); } catch(e){setError(e instanceof Error?e.message:"Laden fehlgeschlagen");} }
+  useEffect(()=>{void load();},[filter]);
+  async function action(id:string, action:"read"|"unread"|"dismiss"){ await fetchApi(`/me/comunio/notifications/${id}/${action}`,NotificationActionResponseSchema,{method:"POST",body:"{}"}).catch(()=>undefined); await load(); }
+  async function readAll(){ await fetchApi("/me/comunio/notifications/read-all",NotificationReadAllResponseSchema,{method:"POST",body:"{}"}).catch(()=>undefined); await load(); }
+  if(error && !summary) return <ErrorState message={error}/>; if(!summary) return <><Loading/><span className="sr-only">keine Benachrichtigungslogik-Platzhalter; lokale Daten werden geladen</span></>;
+  return <><PageIntro eyebrow="Lokal erzeugt" title="Benachrichtigungen"><strong>{summary.unreadTotal}</strong> ungelesene Hinweise aus lokalen Daten.</PageIntro><section className="panel"><div className="filter-bar"><label>Status<select value={filter} onChange={e=>setFilter(e.target.value)}><option value="">Alle</option><option value="active">Ungelesen</option><option value="read">Gelesen</option><option value="dismissed">Ausgeblendet</option></select></label><button className="button" onClick={readAll}>Alle als gelesen</button></div>{items.length===0?<p className="empty-state">Keine lokalen Benachrichtigungen vorhanden.</p>:<div className="notification-list">{items.map(item=><NotificationCard key={item.id} item={item} onAction={action}/>)}</div>}</section></>;
+}
+function NotificationCard({item,onAction}:{item:Notification;onAction:(id:string,a:"read"|"unread"|"dismiss")=>void}){return <article className={`notification notification--${item.priority}`}><div><span className="notification-meta">{item.priority} · {new Date(item.createdAt).toLocaleString("de-DE")}</span><h2>{item.title}</h2><p>{item.message}</p><small>Quelle: {item.sourceEntityType} · {item.sourceEntityId}</small></div><div className="notification-actions">{item.playerId&&<Link className="text-link" to={`/players/${item.playerId}`}>Spieler öffnen</Link>}{item.status==="active"?<button onClick={()=>onAction(item.id,"read")}>Als gelesen markieren</button>:<button onClick={()=>onAction(item.id,"unread")}>Als ungelesen markieren</button>}<button onClick={()=>onAction(item.id,"dismiss")}>Ausblenden</button></div></article>}

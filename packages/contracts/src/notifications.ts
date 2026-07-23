@@ -1,0 +1,16 @@
+import { z } from "zod";
+export const NotificationTypeSchema = z.enum(["market_value_rise","market_value_drop","squad_joined","squad_left","transfer_market_added","transfer_market_removed","player_status_changed","lineup_changed","recommended_lineup_changed","formation_changed","news_confirmed","news_reported","ai_risk_detected","ai_positive_signal","buy_recommendation_changed","sell_recommendation_changed","budget_warning","sync_warning","history_snapshot_failed"]);
+export const NotificationCategorySchema = z.enum(["squad","transfer_market","lineup","news","ai","history","system"]);
+export type NotificationCategory = z.infer<typeof NotificationCategorySchema>;
+export const NotificationPrioritySchema = z.enum(["critical","high","medium","low","info"]);
+export type NotificationPriority = z.infer<typeof NotificationPrioritySchema>;
+export const NotificationStatusSchema = z.enum(["active","read","dismissed","expired"]);
+export type NotificationStatus = z.infer<typeof NotificationStatusSchema>;
+export const NotificationSchema = z.object({ id:z.string().min(1), userId:z.string().min(1), communityId:z.string().min(1), type:NotificationTypeSchema, category:NotificationCategorySchema, priority:NotificationPrioritySchema, title:z.string().min(1), message:z.string().min(1), createdAt:z.string(), occurredAt:z.string().nullable(), readAt:z.string().nullable(), dismissedAt:z.string().nullable(), expiresAt:z.string().nullable(), playerId:z.string().nullable(), sourceEntityType:z.string().min(1), sourceEntityId:z.string().min(1), sourceFingerprint:z.string().min(1), actionType:z.string().nullable(), actionTarget:z.string().nullable(), metadata:z.record(z.string(),z.unknown()), status:NotificationStatusSchema }).strict();
+export type Notification = z.infer<typeof NotificationSchema>;
+export const NotificationQuerySchema = z.object({ status:NotificationStatusSchema.optional(), category:NotificationCategorySchema.optional(), priority:NotificationPrioritySchema.optional(), playerId:z.string().min(1).optional(), from:z.string().optional(), to:z.string().optional(), limit:z.coerce.number().int().min(1).max(100).default(50), cursor:z.string().optional() });
+export type NotificationQuery = z.infer<typeof NotificationQuerySchema>;
+export const NotificationsResponseSchema = z.object({ notifications:z.array(NotificationSchema), nextCursor:z.string().nullable() });
+export const NotificationSummarySchema = z.object({ unreadTotal:z.number().int().nonnegative(), unreadByPriority:z.record(NotificationPrioritySchema,z.number().int().nonnegative()), unreadByCategory:z.record(NotificationCategorySchema,z.number().int().nonnegative()), latest:NotificationSchema.nullable(), lastGeneration:z.object({ status:z.string(), completedAt:z.string().nullable(), generatedCount:z.number().int().nonnegative(), errorCode:z.string().nullable() }).nullable() });
+export const NotificationActionResponseSchema = z.object({ notification:NotificationSchema });
+export const NotificationReadAllResponseSchema = z.object({ updated:z.number().int().nonnegative() });
